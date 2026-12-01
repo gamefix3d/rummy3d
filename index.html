@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rummy 3D · Sets, Runs &amp; Melds</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet" />
+  </head>
+  <body class="bg-[#07070d] text-zinc-100 antialiased h-dvh overflow-hidden flex flex-col">
+    <div class="aurora" aria-hidden="true"><span></span><span></span></div>
+    <div class="grain" aria-hidden="true"></div>
+
+    <header class="relative z-10 flex shrink-0 items-center justify-between px-6 md:px-10 pt-5 pb-3">
+      <a href="/" class="flex items-center gap-3 rounded-xl transition hover:opacity-90" title="Back to GameFix3D">
+        <div class="logo-mark" aria-hidden="true">
+          <svg viewBox="0 0 36 36" class="w-full h-full" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect x="6" y="7" width="14" height="20" rx="2.5" transform="rotate(-8 6 7)" fill="#fafaf9" stroke="#a78bfa" stroke-width="1.2"/>
+            <rect x="16" y="7" width="14" height="20" rx="2.5" transform="rotate(8 16 7)" fill="#fafaf9" stroke="#a78bfa" stroke-width="1.2"/>
+            <text x="22" y="21" font-size="11" font-weight="800" fill="#7c3aed" text-anchor="middle">♦</text>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg font-extrabold tracking-tight">Rummy<span class="text-violet-400">3D</span></h1>
+          <p class="text-xs text-zinc-500">Sets · Runs · Melds</p>
+        </div>
+      </a>
+      <nav class="flex items-center gap-1 rounded-2xl glass p-1" role="tablist">
+        <button role="tab" data-tab="play" aria-selected="true" class="tab-btn">Play</button>
+        <button role="tab" data-tab="learn" aria-selected="false" class="tab-btn">Rules</button>
+      </nav>
+    </header>
+
+    <main class="relative z-10 grid flex-1 min-h-0 w-full gap-4 px-4 md:px-8 pb-4 md:grid-cols-[1fr_340px] md:grid-rows-[minmax(0,1fr)] max-w-7xl mx-auto">
+      <section class="relative h-full min-h-[420px] rounded-2xl glass overflow-hidden">
+        <canvas id="board" class="absolute inset-0 w-full h-full cursor-grab touch-none"></canvas>
+        <div class="pointer-events-none absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+          <span id="status-pill" class="pill">Draw from Stock or Discard</span>
+          <span id="stock-pill" class="pill mono">Stock: 31</span>
+        </div>
+        <div class="absolute bottom-4 left-4 right-4 flex items-center justify-between gap-3 pointer-events-none">
+          <p class="text-xs text-zinc-400 hidden sm:block">Click Stock/Discard to draw · select cards to Meld or Discard</p>
+          <div class="flex items-center gap-2 pointer-events-auto">
+            <button id="btn-sort" class="btn-ghost btn-xs">Sort Hand</button>
+          </div>
+        </div>
+      </section>
+
+      <aside class="side-panel flex h-full min-h-0 flex-col gap-3 self-stretch">
+        <div id="panel-play" class="flex min-h-0 flex-1 flex-col gap-3">
+          <section class="card compact">
+            <div class="flex items-center justify-between">
+              <h2 class="card-title">Controls</h2>
+              <span id="deadwood-pill" class="pill mono text-[11px]">Deadwood: 0</span>
+            </div>
+            <div class="mt-2.5 grid grid-cols-2 gap-2">
+              <button id="btn-draw-stock" class="btn-primary btn-sm justify-center">Draw Stock</button>
+              <button id="btn-draw-discard" class="btn-ghost btn-sm">Take Discard</button>
+            </div>
+            <div class="mt-2 grid grid-cols-2 gap-2">
+              <button id="btn-meld" class="btn-ghost btn-sm" disabled>Lay Meld</button>
+              <button id="btn-discard" class="btn-ghost btn-sm" disabled>Discard</button>
+            </div>
+            <div class="mt-2.5 grid grid-cols-2 gap-2">
+              <label class="flex flex-col gap-1 text-[11px] text-zinc-400">
+                <span>Table Felt</span>
+                <select id="table-theme" class="saved-select max-w-none rounded-lg bg-white/5 border border-white/10 px-2 py-1"></select>
+              </label>
+              <label class="flex flex-col gap-1 text-[11px] text-zinc-400">
+                <span>Card Back</span>
+                <select id="back-theme" class="saved-select max-w-none rounded-lg bg-white/5 border border-white/10 px-2 py-1"></select>
+              </label>
+            </div>
+            <button id="btn-new-game" class="btn-primary btn-sm mt-3 w-full justify-center">New Hand</button>
+          </section>
+
+          <section class="card compact">
+            <div class="flex items-center justify-between">
+              <h2 class="card-title">Score</h2>
+              <span id="score-pill" class="pill mono text-[11px]">You 0 – 0 AI</span>
+            </div>
+          </section>
+
+          <section class="card compact flex min-h-0 flex-1 flex-col">
+            <h2 class="card-title">Action Log</h2>
+            <div class="scroll-area mt-2 min-h-0 flex-1"><ol id="log" class="mono flex flex-col gap-1 text-xs text-zinc-300"></ol></div>
+          </section>
+        </div>
+
+        <div id="panel-learn" class="hidden min-h-0 flex-1 flex-col gap-3">
+          <section class="card compact">
+            <h2 class="card-title">How to Play Rummy</h2>
+            <p class="mt-2 text-xs text-zinc-300 leading-relaxed">Each player starts with 10 cards. On your turn: 1) Draw a card from Stock or Discard. 2) Optionally lay down valid Melds (3–4 of a kind, or 3+ suited sequence). 3) Discard 1 card to end your turn. First player to empty their hand wins the opponent's remaining card points!</p>
+          </section>
+        </div>
+      </aside>
+    </main>
+
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
