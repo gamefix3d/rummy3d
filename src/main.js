@@ -1,4 +1,5 @@
 import './style.css';
+import { showEndgame, hideEndgame } from './endgame.js';
 import { RummyGame, isValidMeld, findMeldsInHand } from './rummy-engine.js';
 import { RummyRenderer } from './renderer.js';
 import { TABLE_THEMES, CARD_BACKS, getTableTheme, getCardBack, loadThemePrefs, saveThemePrefs } from './themes.js';
@@ -7,6 +8,7 @@ const $ = (id) => document.getElementById(id);
 const game = new RummyGame();
 const selectedIds = new Set();
 let toastTimer = null;
+let endgameShown = false;
 
 function showToast(msg, { success = false } = {}) {
   const el = $('toast');
@@ -48,9 +50,27 @@ function updateUI() {
 
   if (game.winner !== null) {
     $('status-pill').textContent = game.winner === 0 ? 'You win the hand!' : 'AI wins the hand!';
+    if (!endgameShown) {
+      endgameShown = true;
+      const humanWon = game.winner === 0;
+      showEndgame({
+        container: $('board').parentElement,
+        outcome: humanWon ? 'win' : 'loss',
+        title: humanWon ? 'You Win the Hand!' : 'AI Wins the Hand',
+        subtitle: humanWon ? 'You melded and went out first!' : 'AI went out first.',
+        stats: [
+          { label: 'Your Score', value: String(game.scores[0]) },
+          { label: 'AI Score', value: String(game.scores[1]) },
+        ],
+        onPlayAgain: () => $('btn-new-game').click(),
+        playAgainLabel: 'Next Hand',
+      });
+    }
   } else if (game.turn === 0) {
+    endgameShown = false;
     $('status-pill').textContent = game.phase === 'draw' ? 'Your turn · Draw a card' : 'Your turn · Meld or Discard 1 card';
   } else {
+    endgameShown = false;
     $('status-pill').textContent = 'AI thinking…';
   }
 
@@ -91,6 +111,8 @@ $('btn-sort').addEventListener('click', () => {
   updateUI();
 });
 $('btn-new-game').addEventListener('click', () => {
+  hideEndgame($('board').parentElement);
+  endgameShown = false;
   const s = [...game.scores];
   game.reset();
   game.scores = s;
