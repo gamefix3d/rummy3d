@@ -36,6 +36,8 @@ test('draw, meld, and discard flow advances turn and detects win when hand empti
     { rank: 5, suit: 'hearts', id: '5-hearts' },
     { rank: 5, suit: 'clubs', id: '5-clubs' },
   ];
+  // keep the deck free of duplicates of the rigged hand so the stock draw cannot collide with the meld
+  g.stock = g.stock.filter((c) => !['5-spades', '5-hearts', '5-clubs'].includes(c.id));
   g.drawStock();
   assert.equal(g.phase, 'play');
   const m = g.layMeld(['5-spades', '5-hearts', '5-clubs']);

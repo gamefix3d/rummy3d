@@ -22,6 +22,8 @@
   .btn-primary:hover:not(:disabled) { transform: translateY(-1px); filter: brightness(1.08); }
   .btn-ghost { @apply rounded-lg px-3 py-2 text-sm font-medium text-zinc-200; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); }
   .tab-btn { @apply px-4 py-1.5 text-sm font-medium text-zinc-400 transition; border-radius: 10px; }
+  .btn-seg { @apply rounded-md px-2.5 py-1 text-xs font-medium text-zinc-400 transition; }
+  .btn-seg[aria-pressed="true"] { @apply text-white; background: rgba(139,92,246,0.25); border: 1px solid rgba(167,139,250,0.5); }
   .tab-btn[aria-selected="true"] { @apply text-white; background: linear-gradient(135deg, rgba(124,58,237,0.95), rgba(139,92,246,0.9)); }
   .mono { font-family: var(--font-mono); }
   .logo-mark { display: grid; place-items: center; width: 44px; height: 44px; min-width: 44px; min-height: 44px; padding: 4px; border-radius: 12px; background: #0b0b12; border: 1px solid rgba(167,139,250,0.38); box-shadow: 0 0 24px rgba(139,92,246,0.45); }
