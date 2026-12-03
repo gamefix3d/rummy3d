@@ -115,7 +115,7 @@ export function mountP2PPanel(container, session, { title = 'Online Play', hostL
     <p class="text-[11px] leading-snug text-zinc-400" data-p2p="hint"></p>
     <div class="gf3d-tabs" data-p2p="tabs" role="group" aria-label="Connection type">
       <button type="button" class="gf3d-tab" data-p2p="tab-net" aria-pressed="true">Internet</button>
-      <button type="button" class="gf3d-tab" data-p2p="tab-lan" aria-pressed="false">Same network</button>
+      <button type="button" class="gf3d-tab" data-p2p="tab-lan" aria-pressed="false">Local</button>
     </div>
 
     <div data-p2p="idle-net" class="space-y-2">

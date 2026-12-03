@@ -15,3 +15,6 @@ Prioritized by player value:
 - **[Medium]** Online/LAN: installable offline build (PWA service worker) so a LAN game works without internet once the page is cached
 - **[Low]** Online/LAN: automatic nearby-player discovery via an optional tiny local relay app (browsers cannot broadcast or listen on LAN sockets)
 - **[Low]** Online/LAN: optional TURN/relay fallback when direct local candidates are blocked (mDNS-hiding or isolated Wi-Fi)
+- **[Medium]** Sound: music/ambience bed and a volume slider (today: one global mute)
+- **[Low]** Focus mode: remember the dock collapsed state and allow picking which controls stay in the dock
+- **[Low]** Sound: optional haptics (vibration) on mobile for hits, captures and dice

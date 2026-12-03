@@ -242,6 +242,9 @@ function getBadgeSvg(outcome) {
   </svg>`;
 }
 
+const soundMuted = () => {
+  try { return localStorage.getItem('gf3d.sound') === 'off'; } catch { return false; }
+};
 let audioCtx = null;
 function playEndgameSound(outcome) {
   try {
@@ -495,7 +498,7 @@ export function showEndgame({
   target.appendChild(layer);
 
   const stopParticles = startParticles(canvas, outcome);
-  if (sound) playEndgameSound(outcome);
+  if (sound && !soundMuted()) playEndgameSound(outcome);
 
   const entry = { el: layer, stopParticles, timer: null, escHandler: null };
   if (isFloating) {

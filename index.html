@@ -46,7 +46,7 @@
       <aside class="side-panel flex h-full min-h-0 flex-col gap-3 self-stretch">
         <div id="panel-play" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto scroll-area pr-0.5">
           <section class="card compact">
-            <div class="flex items-center justify-between">
+            <div data-focus-keep class="flex items-center justify-between">
               <h2 class="card-title">Controls</h2>
               <span id="deadwood-pill" class="pill mono text-[11px]">Deadwood: 0</span>
             </div>
@@ -57,11 +57,11 @@
                 <button id="mode-p2p" type="button" class="btn-seg" aria-pressed="false">Online</button>
               </div>
             </div>
-            <div class="mt-2.5 grid grid-cols-2 gap-2">
+            <div data-focus-keep class="mt-2.5 grid grid-cols-2 gap-2">
               <button id="btn-draw-stock" class="btn-primary btn-sm justify-center">Draw Stock</button>
               <button id="btn-draw-discard" class="btn-ghost btn-sm">Take Discard</button>
             </div>
-            <div class="mt-2 grid grid-cols-2 gap-2">
+            <div data-focus-keep class="mt-2 grid grid-cols-2 gap-2">
               <button id="btn-meld" class="btn-ghost btn-sm" disabled>Lay Meld</button>
               <button id="btn-discard" class="btn-ghost btn-sm" disabled>Discard</button>
             </div>
@@ -75,12 +75,12 @@
                 <select id="back-theme" class="saved-select max-w-none rounded-lg bg-white/5 border border-white/10 px-2 py-1"></select>
               </label>
             </div>
-            <button id="btn-new-game" class="btn-primary btn-sm mt-3 w-full justify-center">New Hand</button>
+            <button id="btn-new-game" data-focus-keep class="btn-primary btn-sm mt-3 w-full justify-center">New Hand</button>
           </section>
 
           <div id="p2p-panel" class="contents"></div>
 
-          <section class="card compact">
+          <section data-focus-keep class="card compact">
             <div class="flex items-center justify-between">
               <h2 class="card-title">Score</h2>
               <span id="score-pill" class="pill mono text-[11px]">You 0 – 0 AI</span>

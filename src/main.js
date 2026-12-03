@@ -1,4 +1,5 @@
 import './style.css';
+import './focus.js';
 import Peer from 'peerjs';
 import { showEndgame, hideEndgame } from './endgame.js';
 import { RummyGame, isValidMeld, findMeldsInHand } from './rummy-engine.js';
@@ -7,6 +8,7 @@ import { TABLE_THEMES, CARD_BACKS, getTableTheme, getCardBack, loadThemePrefs, s
 import { P2PSession, readJoinCodeFromUrl } from './p2p-core.js';
 import { mountP2PPanel } from './p2p-ui.js';
 import { RummyOnline } from './online.js';
+import { sfx } from './sfx.js';
 
 const $ = (id) => document.getElementById(id);
 const game = new RummyGame();
@@ -32,9 +34,12 @@ const renderer = new RummyRenderer($('board'), {
   onStockClick: () => actDrawStock(),
   onDiscardClick: () => actDrawDiscard(),
   onCardClick: (cardId) => {
-    if (!canPlay()) return;
-    if (selectedIds.has(cardId)) selectedIds.delete(cardId);
-    else selectedIds.add(cardId);
+    if (!canPlay()) {
+      if (myTurn() && game.phase === 'draw') sfx.play('error', { vol: 0.5 });
+      return;
+    }
+    if (selectedIds.has(cardId)) { selectedIds.delete(cardId); sfx.play('deselect'); }
+    else { selectedIds.add(cardId); sfx.play('select'); }
     updateUI();
   },
 });
@@ -131,6 +136,7 @@ function actDrawStock() {
   } else {
     game.drawStock();
   }
+  sfx.play('flip');
   updateUI();
 }
 
@@ -143,6 +149,7 @@ function actDrawDiscard() {
   } else {
     game.drawDiscard();
   }
+  sfx.play('flip', { rate: 1.15 });
   updateUI();
 }
 
@@ -156,6 +163,7 @@ function actMeld(ids) {
     return false;
   }
   selectedIds.clear();
+  sfx.play('chime');
   updateUI();
   announceWin();
   return true;
@@ -171,6 +179,7 @@ function actDiscard(id) {
     return false;
   }
   selectedIds.clear();
+  sfx.play('deal');
   updateUI();
   if (game.winner === 0) {
     announceWin();
@@ -178,7 +187,12 @@ function actDiscard(id) {
   }
   if (!isOnline() && game.turn === 1 && game.winner === null) {
     setTimeout(() => {
+      const meldsBefore = game.tableMelds.length;
       game.playAiTurn();
+      sfx.play('flip', { vol: 0.8 });
+      if (game.tableMelds.length > meldsBefore) sfx.play('chime', { vol: 0.7, delay: 0.25 });
+      sfx.play('deal', { vol: 0.8, delay: 0.45 });
+      if (game.winner === null) sfx.play('turn', { delay: 0.85 });
       updateUI();
       if (game.winner === 1) showToast('AI went out!');
     }, 500);
@@ -195,6 +209,7 @@ $('btn-discard').addEventListener('click', () => {
 });
 $('btn-sort').addEventListener('click', () => {
   game.hands[0].sort((a, b) => a.rank - b.rank || a.suit.localeCompare(b.suit));
+  sfx.play('shuffle', { vol: 0.8 });
   updateUI();
 });
 
@@ -222,6 +237,7 @@ $('btn-new-game').addEventListener('click', () => {
     const r = online.requestNewHand();
     sendAll(r.messages);
     resetHandUi();
+    if (online.isHost) sfx.play('deal');
     if (!online.isHost) showToast('Asked the host to deal a new hand…');
     updateUI();
     return;
@@ -230,6 +246,7 @@ $('btn-new-game').addEventListener('click', () => {
   const s = [...game.scores];
   game.reset();
   game.scores = s;
+  sfx.play('deal');
   updateUI();
 });
 
@@ -249,6 +266,7 @@ p2p.on('connect', ({ role }) => {
   blankTable();
   if (role === 'host') {
     sendAll(online.dealNewHand({ resetScores: true }).messages);
+    sfx.play('deal');
     showToast('Connected — you are the host and play first', { success: true });
   } else {
     showToast('Connected — waiting for the host to deal', { success: true });
@@ -261,6 +279,10 @@ p2p.on('message', ({ t, d }) => {
   const r = online.receive(t, d);
   if (!r.ok) return;
   sendAll(r.messages);
+  if (r.event === 'opponent-draw') sfx.play('flip', { vol: 0.8 });
+  else if (r.event === 'opponent-meld') sfx.play('chime', { vol: 0.7 });
+  else if (r.event === 'opponent-discard') { sfx.play('deal', { vol: 0.8 }); sfx.play('turn', { delay: 0.3 }); }
+  else if (r.event === 'deal') sfx.play('deal');
   if (r.event === 'deal') {
     resetHandUi();
     showToast('New hand dealt', { success: true });
