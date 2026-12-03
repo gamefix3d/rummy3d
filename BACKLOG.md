@@ -12,3 +12,6 @@ Prioritized by player value:
 - **[Medium]** Online: alternate who plays first each hand and offer a rematch with swapped seats (today the host always starts)
 - **[Medium]** Online: allow laying off cards onto table melds once the single-player backlog item exists (needs a new public `layoff` message)
 - **[Low]** Online: in-game chat/emotes, spectator links, turn timer
+- **[Medium]** Online/LAN: installable offline build (PWA service worker) so a LAN game works without internet once the page is cached
+- **[Low]** Online/LAN: automatic nearby-player discovery via an optional tiny local relay app (browsers cannot broadcast or listen on LAN sockets)
+- **[Low]** Online/LAN: optional TURN/relay fallback when direct local candidates are blocked (mDNS-hiding or isolated Wi-Fi)

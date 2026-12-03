@@ -1,6 +1,8 @@
 // Shared GameFix3D peer-to-peer session core (WebRTC data channel through a PeerJS broker).
 // Identical in every game. The broker is only used for the initial handshake; game traffic is direct.
 
+import { LanLink, decodeLanCode, encodeLanCode, extractLanCode } from './p2p-lan.js';
+
 export const PROTOCOL_VERSION = 1;
 const ROOM_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const ROOM_CODE_LENGTH = 6;
@@ -33,9 +35,25 @@ export function buildInviteUrl(loc, code) {
   return `${loc.origin}${loc.pathname}?join=${code}`;
 }
 
+// Returns an internet room code (?join=) or a same-network offer code (?lan=); session.join() accepts both.
 export function readJoinCodeFromUrl(search) {
-  const m = String(search || '').match(/[?&]join=([^&#]+)/i);
-  return m ? normalizeRoomCode(m[1]) : '';
+  const text = String(search || '');
+  const m = text.match(/[?&]join=([^&#]+)/i);
+  if (m) {
+    const code = normalizeRoomCode(m[1]);
+    if (code) return code;
+  }
+  const lan = text.match(/[?&]lan=([^&#]+)/i);
+  if (lan) {
+    let raw = lan[1];
+    try { raw = decodeURIComponent(raw); } catch { /* keep raw */ }
+    return extractLanCode(raw);
+  }
+  return '';
+}
+
+export function buildLanInviteUrl(loc, code) {
+  return `${loc.origin}${loc.pathname}?lan=${code}`;
 }
 
 export class P2PSession {
@@ -49,8 +67,11 @@ export class P2PSession {
    * @param {number}  [opts.heartbeatMs] 0 disables the heartbeat timer
    * @param {number}  [opts.timeoutMs]   silence tolerated before the peer is dropped
    * @param {number}  [opts.connectTimeoutMs]
+   * @param {Function} [opts.RTCCtor]    RTCPeerConnection constructor for same-network mode (injected for tests)
+   * @param {number}  [opts.lanGatherMs]   max time to wait for local ICE candidates
+   * @param {number}  [opts.lanWaitMs]     how long a guest waits for the host to enter its reply code
    */
-  constructor({ gameId, PeerCtor, peerOptions = {}, rng = Math.random, now = Date.now, heartbeatMs = 3000, timeoutMs = 12000, connectTimeoutMs = 15000 } = {}) {
+  constructor({ gameId, PeerCtor, peerOptions = {}, rng = Math.random, now = Date.now, heartbeatMs = 3000, timeoutMs = 12000, connectTimeoutMs = 15000, RTCCtor, lanGatherMs = 4000, lanWaitMs = 180000 } = {}) {
     if (!gameId) throw new Error('P2PSession requires a gameId');
     this.gameId = gameId;
     this.PeerCtor = PeerCtor;
@@ -60,6 +81,10 @@ export class P2PSession {
     this.heartbeatMs = heartbeatMs;
     this.timeoutMs = timeoutMs;
     this.connectTimeoutMs = connectTimeoutMs;
+    this.RTCCtor = RTCCtor;
+    this.lanGatherMs = lanGatherMs;
+    this.lanWaitMs = lanWaitMs;
+    this._op = 0;
     this.listeners = new Map();
     this._resetFields();
     this.state = 'idle'; // idle | hosting | joining | connected | closed | error
@@ -75,6 +100,9 @@ export class P2PSession {
     this._heartbeat = null;
     this._connectTimer = null;
     this._hostAttempts = 0;
+    this.transport = 'internet'; // 'internet' (PeerJS broker) | 'lan' (manual code exchange)
+    this.lanStep = ''; // '' | 'creating' | 'offer' | 'answer' | 'connecting'
+    this.lanCode = '';
   }
 
   get isHost() { return this.role === 'host'; }
@@ -95,7 +123,7 @@ export class P2PSession {
   }
 
   snapshot() {
-    return { state: this.state, role: this.role, code: this.code, error: this.error };
+    return { state: this.state, role: this.role, code: this.code, error: this.error, transport: this.transport, lanStep: this.lanStep, lanCode: this.lanCode };
   }
 
   _setState(state, error = '') {
@@ -155,6 +183,9 @@ export class P2PSession {
 
   join(rawCode) {
     if (this.active) return;
+    if (extractLanCode(rawCode)) {
+      return this.joinLan(rawCode);
+    }
     const code = normalizeRoomCode(rawCode);
     this._teardown();
     this._resetFields();
@@ -286,6 +317,10 @@ export class P2PSession {
 
   _drop(reason) {
     const wasConnected = this.state === 'connected';
+    if (!wasConnected && this.transport === 'lan') {
+      this._fail('The connection could not be established. Both devices must be on the same network.');
+      return;
+    }
     if (!wasConnected && this.state === 'hosting') {
       // A guest dropped before the handshake finished: keep the room open for the next one.
       try { this.conn?.close(); } catch { /* ignore */ }
@@ -307,6 +342,7 @@ export class P2PSession {
   }
 
   _teardown() {
+    this._op += 1;
     clearTimeout(this._connectTimer);
     this._connectTimer = null;
     this._stopHeartbeat();
@@ -315,6 +351,106 @@ export class P2PSession {
     this.peer = null;
     try { conn?.close(); } catch { /* ignore */ }
     try { peer?.destroy(); } catch { /* ignore */ }
+  }
+
+  // ---- Same-network (LAN) mode: no server, two codes are exchanged out of band (QR / copy-paste) ----
+  _newLink() {
+    return new LanLink({ RTCCtor: this.RTCCtor, gatherTimeoutMs: this.lanGatherMs });
+  }
+
+  async hostLan() {
+    if (this.active) return;
+    this._teardown();
+    this._resetFields();
+    this.role = 'host';
+    this.transport = 'lan';
+    this.lanStep = 'creating';
+    this._setState('hosting');
+    const op = this._op;
+    try {
+      const link = this._newLink();
+      this._bind(link);
+      const sdp = await link.createOffer();
+      if (op !== this._op) return;
+      const code = await encodeLanCode('offer', this.gameId, sdp);
+      if (op !== this._op) return;
+      this.lanCode = code;
+      this.lanStep = 'offer';
+      this._setState('hosting');
+    } catch (err) {
+      if (op === this._op) this._fail(err?.message || 'Could not start a same-network game.');
+    }
+  }
+
+  // The host feeds in the guest's reply code. Returns {ok, error?}; a wrong code does not end the session.
+  async submitLanAnswer(input) {
+    if (!(this.transport === 'lan' && this.role === 'host' && this.state === 'hosting' && this.lanStep === 'offer' && this.conn)) {
+      return { ok: false, error: 'Create a host code first.' };
+    }
+    const op = this._op;
+    let decoded;
+    try {
+      decoded = await decodeLanCode(input);
+    } catch {
+      return { ok: false, error: 'That is not a valid reply code. Ask your friend to show it again.' };
+    }
+    if (decoded.kind !== 'answer') return { ok: false, error: 'That is the host code. Enter the reply code your friend generated.' };
+    if (decoded.gameId !== this.gameId) return { ok: false, error: 'That code belongs to a different game.' };
+    try {
+      await this.conn.acceptAnswer(decoded.sdp);
+    } catch {
+      return { ok: false, error: 'That reply code does not match this host code. Start again.' };
+    }
+    if (op !== this._op) return { ok: false, error: 'Cancelled.' };
+    if (this.state !== 'hosting') return { ok: true }; // the channel can open before this continuation runs
+    this.lanStep = 'connecting';
+    this._setState('hosting');
+    this._connectTimer = setTimeout(() => {
+      if (this.state === 'hosting') this._fail('Could not connect. Both devices must be on the same network (and not on a guest/isolated Wi-Fi).');
+    }, this.connectTimeoutMs);
+    return { ok: true };
+  }
+
+  async joinLan(input) {
+    if (this.active) return;
+    this._teardown();
+    this._resetFields();
+    this.role = 'guest';
+    this.transport = 'lan';
+    let decoded;
+    try {
+      decoded = await decodeLanCode(input);
+    } catch {
+      this._fail('That connection code is not valid. Scan or paste the whole code from the host.');
+      return;
+    }
+    if (decoded.kind !== 'offer') {
+      this._fail('That is a reply code. Join with the code your friend (the host) shows.');
+      return;
+    }
+    if (decoded.gameId !== this.gameId) {
+      this._fail('That code is for a different game.');
+      return;
+    }
+    this.lanStep = 'creating';
+    this._setState('joining');
+    const op = this._op;
+    try {
+      const link = this._newLink();
+      this._bind(link);
+      const answerSdp = await link.acceptOffer(decoded.sdp);
+      if (op !== this._op) return;
+      const code = await encodeLanCode('answer', this.gameId, answerSdp);
+      if (op !== this._op) return;
+      this.lanCode = code;
+      this.lanStep = 'answer';
+      this._setState('joining');
+      this._connectTimer = setTimeout(() => {
+        if (this.state === 'joining') this._fail('The host did not enter your reply code in time. Try again.');
+      }, this.lanWaitMs);
+    } catch (err) {
+      if (op === this._op) this._fail(err?.message || 'Could not join the same-network game.');
+    }
   }
 
   // User-initiated disconnect; returns to idle so the panel offers Host/Join again.
